@@ -3,7 +3,7 @@ defmodule UnlokaoWeb.UsuarioController do
   use OpenApiSpex.ControllerSpecs
 
   alias OpenApiSpex.Schema
-  alias Unlokao.Usuarios
+  alias Unlokao.{Acessos, Usuarios}
   alias Unlokao.Usuarios.Usuario
   alias UnlokaoWeb.{ApiDoc, Schemas}
 
@@ -80,6 +80,27 @@ defmodule UnlokaoWeb.UsuarioController do
   def show(conn, %{"id" => id}) do
     with {:ok, usuario} <- Usuarios.fetch_usuario(id) do
       render(conn, :show, usuario: usuario)
+    end
+  end
+
+  operation(:acessos,
+    summary: "Chaves restritas que a pessoa pode retirar",
+    description: """
+    Admin ou guarda. Traz o tipo da pessoa (acesso total ou grupos com as chaves) e a lista
+    de autorizações diretas, inclusive as vencidas (`vigente: false`). Chaves livres não
+    aparecem: qualquer pessoa pode retirá-las.
+    """,
+    parameters: ApiDoc.id(),
+    responses:
+      [ok: ApiDoc.json("Acessos", Schemas.AcessoUsuarioResposta)] ++
+        ApiDoc.erros_admin([:nao_encontrado])
+  )
+
+  def acessos(conn, %{"id" => id}) do
+    with {:ok, usuario} <- Usuarios.fetch_usuario(id) do
+      conn
+      |> put_view(json: UnlokaoWeb.AcessoJSON)
+      |> render(:usuario, acessos: Acessos.acessos_do_usuario(usuario))
     end
   end
 

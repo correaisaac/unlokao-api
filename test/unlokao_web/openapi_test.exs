@@ -58,6 +58,39 @@ defmodule UnlokaoWeb.OpenApiTest do
       conn |> delete(~p"/api/chaves/#{chave}/autorizacoes/#{id}") |> assert_documentado()
     end
 
+    test "tipos de usuário, grupos de chaves e acessos", %{conn: conn, admin: admin} do
+      chave = chave_fixture(restrita: true)
+
+      criado = post(conn, ~p"/api/grupos-chave", nome: "Labs", chave_ids: [chave.id])
+      assert_documentado(criado)
+      grupo_id = json_response(criado, 201)["data"]["id"]
+
+      conn |> get(~p"/api/grupos-chave") |> assert_documentado()
+      conn |> get(~p"/api/grupos-chave/#{grupo_id}") |> assert_documentado()
+
+      conn
+      |> patch(~p"/api/grupos-chave/#{grupo_id}", descricao: "Bloco B")
+      |> assert_documentado()
+
+      conn |> post(~p"/api/grupos-chave", nome: "") |> assert_documentado()
+
+      criado = post(conn, ~p"/api/tipos-usuario", nome: "Monitor", grupo_ids: [grupo_id])
+      assert_documentado(criado)
+      tipo_id = json_response(criado, 201)["data"]["id"]
+
+      conn |> get(~p"/api/tipos-usuario") |> assert_documentado()
+      conn |> get(~p"/api/tipos-usuario/#{tipo_id}") |> assert_documentado()
+      conn |> patch(~p"/api/tipos-usuario/#{tipo_id}", acesso_total: true) |> assert_documentado()
+
+      usuario = usuario_fixture(tipo_id: tipo_id)
+      {:ok, _} = Unlokao.Chaves.autorizar(chave, %{usuario_id: usuario.id}, admin)
+      conn |> get(~p"/api/usuarios/#{usuario}/acessos") |> assert_documentado()
+      autenticar(build_conn(), usuario) |> get(~p"/api/me/acessos") |> assert_documentado()
+
+      conn |> delete(~p"/api/tipos-usuario/#{tipo_id}") |> assert_documentado()
+      conn |> delete(~p"/api/grupos-chave/#{grupo_id}") |> assert_documentado()
+    end
+
     test "autenticação e minha conta", %{admin: admin} do
       usuario = usuario_fixture()
       publico = build_conn()

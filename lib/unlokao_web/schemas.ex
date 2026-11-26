@@ -123,10 +123,26 @@ defmodule UnlokaoWeb.Schemas do
         matricula: %Schema{type: :string, example: "20231234"},
         telefone: %Schema{type: :string, nullable: true, example: "83 99999-0000"},
         perfil: %Schema{type: :string, enum: UnlokaoWeb.Schemas.Base.perfis()},
+        tipo_id: %Schema{
+          type: :string,
+          format: :uuid,
+          nullable: true,
+          description: "Tipo de usuário (define o acesso às chaves restritas)"
+        },
         inserted_at: %Schema{type: :string, format: :"date-time"},
         updated_at: %Schema{type: :string, format: :"date-time"}
       },
-      required: [:id, :nome, :email, :matricula, :telefone, :perfil, :inserted_at, :updated_at]
+      required: [
+        :id,
+        :nome,
+        :email,
+        :matricula,
+        :telefone,
+        :perfil,
+        :tipo_id,
+        :inserted_at,
+        :updated_at
+      ]
     })
   end
 
@@ -140,6 +156,7 @@ defmodule UnlokaoWeb.Schemas do
         matricula: %Schema{type: :string, example: "20231234"},
         telefone: %Schema{type: :string, example: "83 99999-0000"},
         perfil: %Schema{type: :string, enum: UnlokaoWeb.Schemas.Base.perfis()},
+        tipo_id: %Schema{type: :string, format: :uuid, nullable: true},
         senha: %Schema{type: :string, format: :password, minLength: 8, maxLength: 72}
       },
       required: [:nome, :email, :matricula, :perfil, :senha]
@@ -172,7 +189,8 @@ defmodule UnlokaoWeb.Schemas do
         email: %Schema{type: :string, format: :email},
         matricula: %Schema{type: :string},
         telefone: %Schema{type: :string},
-        perfil: %Schema{type: :string, enum: UnlokaoWeb.Schemas.Base.perfis()}
+        perfil: %Schema{type: :string, enum: UnlokaoWeb.Schemas.Base.perfis()},
+        tipo_id: %Schema{type: :string, format: :uuid, nullable: true}
       }
     })
   end
@@ -425,6 +443,213 @@ defmodule UnlokaoWeb.Schemas do
   defmodule AutorizacaoLista do
     OpenApiSpex.schema(
       UnlokaoWeb.Schemas.Base.lista("AutorizacaoLista", UnlokaoWeb.Schemas.Autorizacao)
+    )
+  end
+
+  # Tipos de usuário e grupos de chaves
+
+  defmodule ChaveResumo do
+    OpenApiSpex.schema(%{
+      title: "ChaveResumo",
+      type: :object,
+      properties: %{
+        id: %Schema{type: :string, format: :uuid},
+        codigo: %Schema{type: :string, example: "LAB-101"},
+        espaco: %Schema{type: :string, example: "Laboratório de Redes"},
+        bloco: %Schema{type: :string, nullable: true},
+        status: %Schema{type: :string, enum: UnlokaoWeb.Schemas.Base.status_chave()},
+        restrita: %Schema{type: :boolean}
+      },
+      required: [:id, :codigo, :espaco, :bloco, :status, :restrita]
+    })
+  end
+
+  defmodule GrupoChave do
+    OpenApiSpex.schema(%{
+      title: "GrupoChave",
+      description: "Grupo de chaves (tag) usado pelos tipos de usuário",
+      type: :object,
+      properties: %{
+        id: %Schema{type: :string, format: :uuid},
+        nome: %Schema{type: :string, example: "Laboratórios"},
+        descricao: %Schema{type: :string, nullable: true},
+        chaves: %Schema{type: :array, items: UnlokaoWeb.Schemas.ChaveResumo},
+        inserted_at: %Schema{type: :string, format: :"date-time"},
+        updated_at: %Schema{type: :string, format: :"date-time"}
+      },
+      required: [:id, :nome, :descricao, :chaves, :inserted_at, :updated_at]
+    })
+  end
+
+  defmodule GrupoChaveEntrada do
+    OpenApiSpex.schema(%{
+      title: "GrupoChaveEntrada",
+      type: :object,
+      properties: %{
+        nome: %Schema{type: :string, example: "Laboratórios"},
+        descricao: %Schema{type: :string, nullable: true},
+        chave_ids: %Schema{type: :array, items: %Schema{type: :string, format: :uuid}}
+      },
+      required: [:nome]
+    })
+  end
+
+  defmodule GrupoChaveEdicao do
+    OpenApiSpex.schema(%{
+      title: "GrupoChaveEdicao",
+      description: "Só os campos enviados são alterados; `chave_ids` substitui a lista inteira.",
+      type: :object,
+      properties: %{
+        nome: %Schema{type: :string},
+        descricao: %Schema{type: :string, nullable: true},
+        chave_ids: %Schema{type: :array, items: %Schema{type: :string, format: :uuid}}
+      }
+    })
+  end
+
+  defmodule GrupoChaveResposta do
+    OpenApiSpex.schema(
+      UnlokaoWeb.Schemas.Base.resposta("GrupoChaveResposta", UnlokaoWeb.Schemas.GrupoChave)
+    )
+  end
+
+  defmodule GrupoChaveLista do
+    OpenApiSpex.schema(
+      UnlokaoWeb.Schemas.Base.lista("GrupoChaveLista", UnlokaoWeb.Schemas.GrupoChave)
+    )
+  end
+
+  defmodule GrupoResumo do
+    OpenApiSpex.schema(%{
+      title: "GrupoResumo",
+      type: :object,
+      properties: %{
+        id: %Schema{type: :string, format: :uuid},
+        nome: %Schema{type: :string}
+      },
+      required: [:id, :nome]
+    })
+  end
+
+  defmodule TipoUsuario do
+    OpenApiSpex.schema(%{
+      title: "TipoUsuario",
+      description: "Tipo criado pelo admin; define o acesso às chaves restritas",
+      type: :object,
+      properties: %{
+        id: %Schema{type: :string, format: :uuid},
+        nome: %Schema{type: :string, example: "Zelador"},
+        descricao: %Schema{type: :string, nullable: true},
+        acesso_total: %Schema{type: :boolean, description: "Pode retirar qualquer chave"},
+        grupos: %Schema{type: :array, items: UnlokaoWeb.Schemas.GrupoResumo},
+        total_usuarios: %Schema{type: :integer, description: "Pessoas ativas com este tipo"},
+        inserted_at: %Schema{type: :string, format: :"date-time"},
+        updated_at: %Schema{type: :string, format: :"date-time"}
+      },
+      required: [
+        :id,
+        :nome,
+        :descricao,
+        :acesso_total,
+        :grupos,
+        :total_usuarios,
+        :inserted_at,
+        :updated_at
+      ]
+    })
+  end
+
+  defmodule TipoUsuarioEntrada do
+    OpenApiSpex.schema(%{
+      title: "TipoUsuarioEntrada",
+      type: :object,
+      properties: %{
+        nome: %Schema{type: :string, example: "Monitor de laboratório"},
+        descricao: %Schema{type: :string, nullable: true},
+        acesso_total: %Schema{type: :boolean, default: false},
+        grupo_ids: %Schema{type: :array, items: %Schema{type: :string, format: :uuid}}
+      },
+      required: [:nome]
+    })
+  end
+
+  defmodule TipoUsuarioEdicao do
+    OpenApiSpex.schema(%{
+      title: "TipoUsuarioEdicao",
+      description: "Só os campos enviados são alterados; `grupo_ids` substitui a lista inteira.",
+      type: :object,
+      properties: %{
+        nome: %Schema{type: :string},
+        descricao: %Schema{type: :string, nullable: true},
+        acesso_total: %Schema{type: :boolean},
+        grupo_ids: %Schema{type: :array, items: %Schema{type: :string, format: :uuid}}
+      }
+    })
+  end
+
+  defmodule TipoUsuarioResposta do
+    OpenApiSpex.schema(
+      UnlokaoWeb.Schemas.Base.resposta("TipoUsuarioResposta", UnlokaoWeb.Schemas.TipoUsuario)
+    )
+  end
+
+  defmodule TipoUsuarioLista do
+    OpenApiSpex.schema(
+      UnlokaoWeb.Schemas.Base.lista("TipoUsuarioLista", UnlokaoWeb.Schemas.TipoUsuario)
+    )
+  end
+
+  defmodule AcessoUsuario do
+    OpenApiSpex.schema(%{
+      title: "AcessoUsuario",
+      description: "Chaves restritas que a pessoa pode retirar e de onde vem cada acesso",
+      type: :object,
+      properties: %{
+        tipo: %Schema{
+          type: :object,
+          nullable: true,
+          properties: %{
+            id: %Schema{type: :string, format: :uuid},
+            nome: %Schema{type: :string},
+            acesso_total: %Schema{type: :boolean},
+            grupos: %Schema{
+              type: :array,
+              items: %Schema{
+                type: :object,
+                properties: %{
+                  id: %Schema{type: :string, format: :uuid},
+                  nome: %Schema{type: :string},
+                  chaves: %Schema{type: :array, items: UnlokaoWeb.Schemas.ChaveResumo}
+                },
+                required: [:id, :nome, :chaves]
+              }
+            }
+          },
+          required: [:id, :nome, :acesso_total, :grupos]
+        },
+        autorizacoes: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            properties: %{
+              id: %Schema{type: :string, format: :uuid},
+              chave: UnlokaoWeb.Schemas.ChaveResumo,
+              autorizado_por: %Schema{allOf: [UnlokaoWeb.Schemas.Pessoa], nullable: true},
+              valida_ate: %Schema{type: :string, format: :date, nullable: true},
+              vigente: %Schema{type: :boolean},
+              inserted_at: %Schema{type: :string, format: :"date-time"}
+            },
+            required: [:id, :chave, :autorizado_por, :valida_ate, :vigente, :inserted_at]
+          }
+        }
+      },
+      required: [:tipo, :autorizacoes]
+    })
+  end
+
+  defmodule AcessoUsuarioResposta do
+    OpenApiSpex.schema(
+      UnlokaoWeb.Schemas.Base.resposta("AcessoUsuarioResposta", UnlokaoWeb.Schemas.AcessoUsuario)
     )
   end
 

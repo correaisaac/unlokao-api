@@ -41,7 +41,8 @@ Todas as contas usam a senha `Unlokao@2026`:
 | `carla.nunes@unlokao.demo` | servidor | `SERV-2001` | `LAB-101`, `ALM-01` |
 | `ana.rocha@unlokao.demo` | aluno | `20230001` | `LAB-101`, com validade |
 | `bruno.tavares@unlokao.demo` | aluno | `20230002` | Nenhuma: a dele em `LAB-204` venceu |
-| `diego.alves@unlokao.demo` | aluno | `20230003` | Nenhuma |
+| `diego.alves@unlokao.demo` | aluno | `20230003` | `LAB-101` e `LAB-204`, pelo tipo Monitor de laboratório |
+| `joana.ferreira@unlokao.demo` | servidor | `SERV-2002` | Todas, pelo tipo Zelador |
 
 As chaves `SALA-101`, `SALA-102` e `AUD-01` são livres. Essas contas têm senha pública: não rode
 este seed em produção (ele só roda no ambiente de dev).
@@ -95,6 +96,22 @@ Na coluna **Acesso**:
 
 `valida_ate` é o último dia em que a autorização vale; sem data, vale até ser removida. A regra vale
 também para guardas e admins, e só para a retirada: qualquer pessoa pode devolver uma chave.
+
+Além da lista da chave, o **tipo de usuário** (`tipo_id` no usuário, só o admin define) também libera
+chaves restritas: um tipo com `acesso_total` (ex.: Zelador) pode retirar qualquer chave; os outros,
+só as chaves dos **grupos de chaves** escolhidos (ex.: Monitor de laboratório → grupo Laboratórios).
+O tipo não muda o `perfil` (login, guarita, admin).
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/api/tipos-usuario`, `/api/tipos-usuario/:id` | guarita | Lista/detalha; traz `grupos` e `total_usuarios` |
+| `POST` / `PATCH` | `/api/tipos-usuario[/:id]` | admin | `{nome, descricao?, acesso_total?, grupo_ids?}` |
+| `DELETE` | `/api/tipos-usuario/:id` | admin | Quem tinha o tipo fica sem tipo |
+| `GET` | `/api/grupos-chave`, `/api/grupos-chave/:id` | guarita | Lista/detalha; filtro `chave_id` |
+| `POST` / `PATCH` | `/api/grupos-chave[/:id]` | admin | `{nome, descricao?, chave_ids?}` (`chave_ids` substitui a lista) |
+| `DELETE` | `/api/grupos-chave/:id` | admin | Os tipos que usavam o grupo perdem essas chaves |
+| `GET` | `/api/usuarios/:id/acessos` | guarita | Tipo (com grupos e chaves) e autorizações diretas da pessoa |
+| `GET` | `/api/me/acessos` | logado | O mesmo, para quem está logado |
 
 `status`: `disponivel` \| `emprestada` \| `indisponivel`. Toda chave nasce `disponivel`,
 e `emprestada` só muda pelo empréstimo e pela devolução.

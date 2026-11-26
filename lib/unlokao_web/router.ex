@@ -81,6 +81,7 @@ defmodule UnlokaoWeb.Router do
     get "/me", ContaController, :show
     put "/me/senha", ContaController, :trocar_senha
     get "/me/emprestimos", EmprestimoController, :meus
+    get "/me/acessos", ContaController, :acessos
 
     resources "/chaves", ChaveController, only: [:index, :show]
   end
@@ -91,7 +92,10 @@ defmodule UnlokaoWeb.Router do
     pipe_through [:api, :guarita]
 
     resources "/usuarios", UsuarioController, only: [:index, :show]
+    get "/usuarios/:id/acessos", UsuarioController, :acessos
     get "/chaves/:chave_id/autorizacoes", AutorizacaoController, :index
+    resources "/tipos-usuario", TipoUsuarioController, only: [:index, :show]
+    resources "/grupos-chave", GrupoChaveController, only: [:index, :show]
 
     resources "/emprestimos", EmprestimoController, only: [:index, :show, :create]
     post "/emprestimos/lote", EmprestimoController, :create_lote
@@ -106,5 +110,7 @@ defmodule UnlokaoWeb.Router do
     post "/chaves/:chave_id/autorizacoes", AutorizacaoController, :create
     delete "/chaves/:chave_id/autorizacoes/:id", AutorizacaoController, :delete
     resources "/usuarios", UsuarioController, only: [:create, :update, :delete]
+    resources "/tipos-usuario", TipoUsuarioController, only: [:create, :update, :delete]
+    resources "/grupos-chave", GrupoChaveController, only: [:create, :update, :delete]
   end
 end

@@ -3,7 +3,7 @@ defmodule UnlokaoWeb.ContaController do
   use UnlokaoWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias Unlokao.Autenticacao
+  alias Unlokao.{Acessos, Autenticacao}
   alias UnlokaoWeb.{ApiDoc, Schemas}
 
   action_fallback UnlokaoWeb.FallbackController
@@ -21,6 +21,20 @@ defmodule UnlokaoWeb.ContaController do
     conn
     |> put_view(json: UnlokaoWeb.UsuarioJSON)
     |> render(:show, usuario: conn.assigns.usuario_atual)
+  end
+
+  operation(:acessos,
+    summary: "Chaves restritas que o usuário logado pode retirar",
+    description: "Mesmo formato de `GET /usuarios/{id}/acessos`.",
+    responses:
+      [ok: ApiDoc.json("Acessos", Schemas.AcessoUsuarioResposta)] ++
+        ApiDoc.erros([:nao_autenticado])
+  )
+
+  def acessos(conn, _params) do
+    conn
+    |> put_view(json: UnlokaoWeb.AcessoJSON)
+    |> render(:usuario, acessos: Acessos.acessos_do_usuario(conn.assigns.usuario_atual))
   end
 
   operation(:trocar_senha,

@@ -18,6 +18,7 @@ defmodule UnlokaoWeb.UsuarioJSON do
       matricula: usuario.matricula,
       telefone: usuario.telefone,
       perfil: usuario.perfil,
+      tipo_id: usuario.tipo_id,
       inserted_at: usuario.inserted_at,
       updated_at: usuario.updated_at
     }

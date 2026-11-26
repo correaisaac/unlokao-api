@@ -16,21 +16,29 @@ defmodule Unlokao.Usuarios.Usuario do
     field :senha_hash, :string, redact: true
     field :ativo, :boolean, default: true
 
+    # Tipo criado pelo admin (ex.: "Zelador"): só define o acesso às chaves restritas.
+    belongs_to :tipo, Unlokao.Acessos.TipoUsuario
+
     timestamps(type: :utc_datetime)
   end
 
-  @doc "Cadastro de um usuário novo (#6)."
+  @doc "Cadastro de um usuário novo (#6), feito por um admin."
   def create_changeset(usuario, attrs) do
     usuario
-    |> cast(attrs, [:nome, :email, :matricula, :telefone, :perfil, :senha])
+    |> cast(attrs, [:nome, :email, :matricula, :telefone, :perfil, :senha, :tipo_id])
     |> validar_campos()
     |> validar_senha()
   end
 
-  @doc "Cadastro feito pela própria pessoa: `guarda` e `admin` só um admin cadastra."
+  @doc """
+  Cadastro feito pela própria pessoa: `guarda` e `admin` só um admin cadastra, e o tipo
+  (que dá acesso a chaves restritas) também.
+  """
   def autocadastro_changeset(usuario, attrs) do
     usuario
-    |> create_changeset(attrs)
+    |> cast(attrs, [:nome, :email, :matricula, :telefone, :perfil, :senha])
+    |> validar_campos()
+    |> validar_senha()
     |> validate_inclusion(:perfil, @perfis_de_autocadastro, message: "não é permitido")
   end
 
@@ -44,7 +52,7 @@ defmodule Unlokao.Usuarios.Usuario do
   @doc "Edição de um usuário (#7). A senha não muda por aqui: isso é do fluxo de login."
   def update_changeset(usuario, attrs) do
     usuario
-    |> cast(attrs, [:nome, :email, :matricula, :telefone, :perfil])
+    |> cast(attrs, [:nome, :email, :matricula, :telefone, :perfil, :tipo_id])
     |> validar_campos()
   end
 
@@ -59,6 +67,7 @@ defmodule Unlokao.Usuarios.Usuario do
     |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "não é um e-mail válido")
     |> unique_constraint(:email, message: "já está em uso por outro usuário")
     |> unique_constraint(:matricula, message: "já está em uso por outro usuário")
+    |> foreign_key_constraint(:tipo_id, message: "não encontrado")
   end
 
   @doc "E-mails são comparados sem espaços nas pontas e em minúsculas."

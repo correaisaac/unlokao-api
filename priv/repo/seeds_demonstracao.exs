@@ -5,7 +5,8 @@
 
 import Ecto.Query
 
-alias Unlokao.{Chaves, Repo, Usuarios}
+alias Unlokao.{Acessos, Chaves, Repo, Usuarios}
+alias Unlokao.Acessos.{GrupoChave, TipoUsuario}
 alias Unlokao.Chaves.{Autorizacao, Chave}
 alias Unlokao.Usuarios.Usuario
 
@@ -20,7 +21,8 @@ pessoas = [
   {:carla, "Carla Nunes", "carla.nunes@unlokao.demo", "SERV-2001", :servidor},
   {:ana, "Ana Beatriz Rocha", "ana.rocha@unlokao.demo", "20230001", :aluno},
   {:bruno, "Bruno Tavares", "bruno.tavares@unlokao.demo", "20230002", :aluno},
-  {:diego, "Diego Alves", "diego.alves@unlokao.demo", "20230003", :aluno}
+  {:diego, "Diego Alves", "diego.alves@unlokao.demo", "20230003", :aluno},
+  {:joana, "Joana Ferreira", "joana.ferreira@unlokao.demo", "SERV-2002", :servidor}
 ]
 
 usuarios =
@@ -82,6 +84,36 @@ for {codigo, espaco, bloco, descricao, lista} <- chaves do
       })
     end
   end
+end
+
+# Tipos de usuário: a zeladora pega qualquer chave; o monitor, só as do grupo "Laboratórios".
+laboratorios =
+  Repo.get_by(GrupoChave, nome: "Laboratórios") ||
+    Acessos.create_grupo(%{
+      nome: "Laboratórios",
+      descricao: "Laboratórios dos blocos B e C",
+      chave_ids:
+        Repo.all(
+          from c in Chave,
+            where: c.codigo in ["LAB-101", "LAB-204"] and c.ativo,
+            select: c.id
+        )
+    })
+    |> then(fn {:ok, grupo} -> grupo end)
+
+tipos = [
+  {:joana, "Zelador", %{acesso_total: true, descricao: "Acesso a todas as chaves"}},
+  {:diego, "Monitor de laboratório", %{grupo_ids: [laboratorios.id]}}
+]
+
+for {apelido, nome, attrs} <- tipos do
+  tipo =
+    Repo.get_by(TipoUsuario, nome: nome) ||
+      Acessos.create_tipo(Map.put(attrs, :nome, nome))
+      |> then(fn {:ok, tipo} -> tipo end)
+
+  usuario = usuarios[apelido]
+  if is_nil(usuario.tipo_id), do: Usuarios.update_usuario(usuario, %{tipo_id: tipo.id})
 end
 
 IO.puts("Seed: dados de demonstração prontos (veja o README para as contas).")

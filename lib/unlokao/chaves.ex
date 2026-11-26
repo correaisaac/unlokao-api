@@ -133,7 +133,10 @@ defmodule Unlokao.Chaves do
     end
   end
 
-  @doc "Chave livre: qualquer pessoa. Chave restrita: só quem tem autorização ainda válida."
+  @doc """
+  Chave livre: qualquer pessoa. Chave restrita: quem tem autorização ainda válida na lista da
+  chave ou cujo tipo de usuário dá acesso a ela (ver `Unlokao.Acessos`).
+  """
   def pode_retirar?(chave_id, usuario_id) do
     hoje = Date.utc_today()
 
@@ -143,7 +146,8 @@ defmodule Unlokao.Chaves do
           where:
             a.chave_id == ^chave_id and a.usuario_id == ^usuario_id and
               (is_nil(a.valida_ate) or a.valida_ate >= ^hoje)
-      )
+      ) or
+      Unlokao.Acessos.acesso_pelo_tipo?(chave_id, usuario_id)
   end
 
   defp verificar_usuario(usuario_id, changeset) do
