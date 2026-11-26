@@ -3,7 +3,7 @@ defmodule UnlokaoWeb.UsuarioController do
   use OpenApiSpex.ControllerSpecs
 
   alias OpenApiSpex.Schema
-  alias Unlokao.Usuarios
+  alias Unlokao.{Acessos, Usuarios}
   alias Unlokao.Usuarios.Usuario
   alias UnlokaoWeb.{ApiDoc, Schemas}
 
@@ -13,7 +13,7 @@ defmodule UnlokaoWeb.UsuarioController do
 
   operation(:index,
     summary: "Lista os usuários ativos",
-    description: "Só admin.",
+    description: "Admin ou guarda (para identificar quem retira uma chave).",
     parameters:
       ApiDoc.paginacao(
         perfil: ApiDoc.filtro("Perfil", %Schema{type: :string, enum: Schemas.Base.perfis()}),
@@ -47,9 +47,30 @@ defmodule UnlokaoWeb.UsuarioController do
     end
   end
 
+  operation(:cadastrar,
+    summary: "Cria a própria conta",
+    description: """
+    Público. Só para os perfis `aluno`, `professor` e `servidor`: guardas e admins
+    continuam sendo cadastrados por um admin. Limite: 5 cadastros por hora por IP.
+    """,
+    security: [],
+    request_body: ApiDoc.corpo(Schemas.CadastroEntrada),
+    responses:
+      [created: ApiDoc.json("Conta criada", Schemas.UsuarioResposta)] ++
+        ApiDoc.erros([:conflito, :validacao, :muitas_tentativas])
+  )
+
+  def cadastrar(conn, params) do
+    with {:ok, %Usuario{} = usuario} <- Usuarios.autocadastrar_usuario(params) do
+      conn
+      |> put_status(:created)
+      |> render(:show, usuario: usuario)
+    end
+  end
+
   operation(:show,
     summary: "Detalha um usuário",
-    description: "Só admin.",
+    description: "Admin ou guarda (lido pelo QR Code da carteirinha).",
     parameters: ApiDoc.id(),
     responses:
       [ok: ApiDoc.json("Usuário", Schemas.UsuarioResposta)] ++
@@ -59,6 +80,27 @@ defmodule UnlokaoWeb.UsuarioController do
   def show(conn, %{"id" => id}) do
     with {:ok, usuario} <- Usuarios.fetch_usuario(id) do
       render(conn, :show, usuario: usuario)
+    end
+  end
+
+  operation(:acessos,
+    summary: "Chaves restritas que a pessoa pode retirar",
+    description: """
+    Admin ou guarda. Traz o tipo da pessoa (acesso total ou grupos com as chaves) e a lista
+    de autorizações diretas, inclusive as vencidas (`vigente: false`). Chaves livres não
+    aparecem: qualquer pessoa pode retirá-las.
+    """,
+    parameters: ApiDoc.id(),
+    responses:
+      [ok: ApiDoc.json("Acessos", Schemas.AcessoUsuarioResposta)] ++
+        ApiDoc.erros_admin([:nao_encontrado])
+  )
+
+  def acessos(conn, %{"id" => id}) do
+    with {:ok, usuario} <- Usuarios.fetch_usuario(id) do
+      conn
+      |> put_view(json: UnlokaoWeb.AcessoJSON)
+      |> render(:usuario, acessos: Acessos.acessos_do_usuario(usuario))
     end
   end
 
